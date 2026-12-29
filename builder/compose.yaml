@@ -1,0 +1,35 @@
+# Example only. Supply a reviewed builder digest and dedicated host paths.
+services:
+  builder:
+    image: ghcr.io/jbeckman1974/lostsurveyor-wordpress-builder@${BUILDER_DIGEST:?set sha256 digest}
+    platform: linux/amd64
+    command: ["check"]
+    restart: "no"
+    user: "${BUILDER_UID:?set numeric uid}:${BUILDER_GID:?set numeric gid}"
+    read_only: true
+    init: true
+    stop_grace_period: 45s
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs:
+      - /tmp:rw,nosuid,nodev,noexec,size=64m,mode=1777
+    volumes:
+      - type: bind
+        source: ${BUILDER_SOCKET:?path to dedicated rootless engine socket}
+        target: /run/build-engine.sock
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${BUILDER_STATE:?private persistent directory}
+        target: /state
+        bind:
+          create_host_path: false
+    logging:
+      driver: local
+      options:
+        max-size: "5m"
+        max-file: "5"
+    labels:
+      dockhand.update: "false"
+      # After a manual check, opt in to a nightly start in the environment timezone.
+      # dockhand.start.at: "00:37"

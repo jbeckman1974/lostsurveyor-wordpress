@@ -1,0 +1,39 @@
+name: Verify WordPress and builder
+
+on:
+  pull_request:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Regression checks
+        run: python3 -m unittest discover -s tests -v
+      - name: Validate the example with dummy settings
+        run: |
+          export BUILDER_UID=1000 BUILDER_GID=1000 BUILDER_SOCKET=/tmp/example.sock BUILDER_STATE=/tmp/state
+          export BUILDER_DIGEST=sha256:$(printf '%064d' 0)
+          docker compose -f builder/compose.yaml config --quiet
+      - name: Package and smoke-test the builder without credentials
+        run: |
+          docker build --pull --platform linux/amd64 --build-arg SOURCE_REVISION="$GITHUB_SHA" \
+            -f builder/Dockerfile -t builder:test .
+          docker run --rm --network none --read-only builder:test --help
+      - name: Clean runtime build and real compatibility tests
+        run: python3 ci/image.py build
+      - name: Retain verification report
+        if: always()
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: image-report-${{ github.run_id }}-${{ github.run_attempt }}
+          path: release-report.json
+          if-no-files-found: ignore
+          retention-days: 90

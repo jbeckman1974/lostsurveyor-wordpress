@@ -9,11 +9,22 @@ work=$(mktemp -d /tmp/lsnt-image-check.XXXXXXXX)
 http=/var/www/html/lsnt-image-check.php
 apache_pid=
 cleanup() {
- if [ -n "$apache_pid" ]; then kill "$apache_pid" 2>/dev/null || true; wait "$apache_pid" 2>/dev/null || true; fi
+ trap - EXIT HUP INT TERM
+ if [ -n "$apache_pid" ]; then
+  # A rootless build host may permit only Apache itself to signal Apache.
+  kill "$apache_pid" 2>/dev/null || timeout -k 1 5 apache2ctl -k stop || true
+  for attempt in 1 2 3 4 5; do
+   [ -d "/proc/$apache_pid" ] || break
+   sleep 1
+  done
+  if [ -d "/proc/$apache_pid" ]; then echo 'Apache did not stop' >&2; exit 1; fi
+  wait "$apache_pid" 2>/dev/null || true
+ fi
  rm -rf "$work"
  rm -f "$http" /tmp/lsnt-verify.sh
 }
-trap cleanup EXIT HUP INT TERM
+trap cleanup EXIT
+trap 'exit 1' HUP INT TERM
 test ! -e "$http"
 printf '%s\n' '<?php echo "LSNT_PHP_HTTP_OK";' > "$http"
 apache2-foreground > "$work/apache.log" 2>&1 &

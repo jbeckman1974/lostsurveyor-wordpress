@@ -1,0 +1,78 @@
+name: Release WordPress builder
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - verify.sh
+      - .dockerignore
+      - ci/**
+      - builder/**
+      - .github/workflows/checks.yml
+      - .github/workflows/builder.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: builder-release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    if: github.repository == 'jbeckman1974/lostsurveyor-wordpress' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/checks.yml
+
+  release:
+    needs: checks
+    if: github.repository == 'jbeckman1974/lostsurveyor-wordpress' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PACKAGE: ghcr.io/jbeckman1974/lostsurveyor-wordpress-builder
+      VERSION: sha-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Build the versioned builder
+        run: |
+          docker build --pull --no-cache --platform linux/amd64 -f builder/Dockerfile \
+            --build-arg SOURCE_REVISION="$GITHUB_SHA" -t "$PACKAGE:$VERSION" .
+          docker run --rm --network none --read-only "$PACKAGE:$VERSION" --help
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Push only the builder and confirm its digest and revision
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          from pathlib import Path
+          from ci import common
+          ref = os.environ['PACKAGE'] + ':' + os.environ['VERSION']
+          revision = os.environ['GITHUB_SHA']
+          original = common.inspect(ref)
+          response = common.docker('push', ref)
+          digest, image = common.pull(ref)
+          if (set(re.findall(r'digest: (sha256:[0-9a-f]{64})\b', response)) != {digest}
+                  or original['Id'] != image['Id'] or image['Config']['Labels'][common.REV_LABEL] != revision):
+              raise RuntimeError('Builder release identity changed')
+          pin = os.environ['PACKAGE'] + '@' + digest
+          record = dict(tag=ref, revision=revision, digest=digest, pin=pin)
+          Path('builder-release.json').write_text(json.dumps(record, indent=2) + '\n')
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print('Revision', revision, '\n\n', pin, file=summary)
+          PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: builder-${{ env.VERSION }}
+          path: builder-release.json
+          if-no-files-found: error
+          retention-days: 90
