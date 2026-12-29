@@ -1,0 +1,6 @@
+**
+!Dockerfile
+!verify.sh
+!.dockerignore
+!ci/common.py
+!ci/local.py

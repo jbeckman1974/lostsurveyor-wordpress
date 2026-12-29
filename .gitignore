@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 release-report.json
 build-state.json
+builder-release.json
+.env
+.env.*
+secrets/

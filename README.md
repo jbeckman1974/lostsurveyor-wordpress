@@ -1,13 +1,14 @@
 # LostSurveyor WordPress
 
-The current official `wordpress:php8.5-apache` image with **Debian `libvips-tools`** added for LostSurveyor's automatic map tiling. No other packages or changes to PHP/Apache are added deliberately; apt installs libvips' required dependencies.
+The [runtime recipe](Dockerfile) adds Debian `libvips-tools` to the current official `wordpress:php8.5-apache` image for Linux AMD64. It tests PHP through Apache, five image codecs and 17 Q80 WebP Deep Zoom tiles using synthetic input.
 
-GitHub Actions performs a clean build daily and on build-source changes, tests PHP, Apache, image codecs and Q80 WebP Deep Zoom tiles, then publishes verified changes to:
+| Image | Purpose |
+| --- | --- |
+| `ghcr.io/jbeckman1974/lostsurveyor-wordpress-builder` | Versioned one-shot job. Pin a reviewed release by digest. |
+| `ghcr.io/jbeckman1974/lostsurveyor-wordpress` | WordPress runtime. Only an explicitly authorized publisher may advance `latest`. |
 
-`ghcr.io/jbeckman1974/lostsurveyor-wordpress:latest`
+Pull requests run tests without package write permission. Trusted changes on `main` release the **builder** through GitHub Actions. The package includes the recipe and verifier from the same commit. Dockhand can start it nightly on a separate build host without a Git checkout or an operator's computer.
 
-Each build pulls the current official base and current Debian packages. No base digest or package revision is pinned. Unique build tags and recorded digests provide recovery references. Unchanged components leave `latest` untouched.
+The [example stack](builder/compose.yaml) runs **check** mode. It pulls fresh inputs, builds and verifies, then compares with the public runtime. It has no publication credential, site mounts or deployment step. Missing or uncertain registry state fails the run.
 
-Portainer/Watchtower pull the finished image; no server-side rebuild is needed. This repository contains no website files, maps, database settings or credentials.
-
-See [OPERATIONS.md](OPERATIONS.md) for tests, updates and rollback.
+See [operations and rollback](OPERATIONS.md) for the trial, approval gates, retained reports and recovery. The builder never administers WordPress or its database.
