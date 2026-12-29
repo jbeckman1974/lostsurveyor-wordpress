@@ -31,5 +31,5 @@ services:
         max-file: "5"
     labels:
       dockhand.update: "false"
-      # After a manual check, opt in to a nightly start in the environment timezone.
-      # dockhand.start.at: "00:37"
+      # Omit this line during a manual trial. Time uses the environment timezone.
+      dockhand.start.at: "00:37"
