@@ -27,7 +27,9 @@ trap cleanup EXIT
 trap 'exit 1' HUP INT TERM
 test ! -e "$http"
 printf '%s\n' '<?php echo "LSNT_PHP_HTTP_OK";' > "$http"
-apache2-foreground > "$work/apache.log" 2>&1 &
+# Apache can signal its entire process group on shutdown. Keep that signal
+# away from this verifier and its timeout supervisor.
+setsid apache2-foreground > "$work/apache.log" 2>&1 &
 apache_pid=$!
 ready=0
 for attempt in 1 2 3 4 5 6 7 8 9 10; do

@@ -181,6 +181,12 @@ class Tests(unittest.TestCase):
             self.assertNotIn('ci/image.py publish', workflow)
             self.assertNotIn('schedule:', workflow)
 
+    def test_apache_shutdown_is_isolated_and_bounded(self):
+        script = (m.ROOT / 'verify.sh').read_text()
+        self.assertIn('setsid apache2-foreground >', script)
+        self.assertIn('timeout -k 1 5 apache2ctl -k stop', script)
+        self.assertIn('Apache did not stop', script)
+
     def test_github_entrypoint_refuses_local_docker_work(self):
         with patch.dict(os.environ, {}, clear=True), patch.object(m, 'docker') as docker:
             with self.assertRaises(RuntimeError):
