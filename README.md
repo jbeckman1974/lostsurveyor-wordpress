@@ -12,3 +12,5 @@ Pull requests run tests without package write permission. Trusted changes on `ma
 The [example stack](builder/compose.yaml) runs **check** mode. It pulls fresh inputs, builds and verifies, then compares with the public runtime. It has no publication credential, site mounts or deployment step. Missing or uncertain registry state fails the run.
 
 See [operations and rollback](OPERATIONS.md) for the trial, approval gates, retained reports and recovery. The builder never administers WordPress or its database.
+
+Every run builds and tests a local candidate. Publishing compares the resolved base digest, recipe, installed Debian package versions and verification report. Identical inputs leave registry tags unchanged. The separate [runtime retention job](maintenance/README.md) keeps the current release, at least five prior releases and a minimum 30-day history.
